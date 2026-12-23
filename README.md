@@ -65,3 +65,8 @@ it locally, serve the folder with any static web server, e.g.
 
 The licences of the libraries contained in `dhrt.wasm` are listed in
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+## License
+
+Either [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your choice. The
+libraries inside `dhrt.wasm` keep their own licences, see above.
