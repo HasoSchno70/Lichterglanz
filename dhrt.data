@@ -634,7 +634,7 @@ void main() {
     c *= 1.0 - 0.32 * dot(uv * 0.9, uv * 0.9);
     c += (hash(fragTexCoord * resolution + time) - 0.5) * 0.012;
     c = c / (1.0 + c);
-    c = pow(c, vec3(0.92));
+    c = pow(max(c, 0.0), vec3(0.92));
     c = uebergang(c, uv);
     vec3 oberlage = texture(texture0, fragTexCoord).rgb;
     finalColor = vec4(c * hell + oberlage, 1.0);
@@ -943,7 +943,7 @@ void main() {
     c *= 1.0 - 0.4 * dot(uv * 0.85, uv * 0.85);
     c += (hash(fragTexCoord * resolution + time) - 0.5) * 0.012;
     c = c / (1.0 + c);
-    c = pow(c, vec3(0.9));
+    c = pow(max(c, 0.0), vec3(0.9));
     c = uebergang(c, uv);
     vec3 oberlage = texture(texture0, fragTexCoord).rgb;
     finalColor = vec4(c * hell + oberlage, 1.0);
@@ -1452,7 +1452,7 @@ void main() {
     c *= 1.0 - 0.32 * dot(uv * 0.9, uv * 0.9);
     c += (hash(fragTexCoord * resolution + time) - 0.5) * 0.012;
     c = c / (1.0 + c);
-    c = pow(c, vec3(0.92));
+    c = pow(max(c, 0.0), vec3(0.92));
     c = uebergang(c, uv);
     vec3 oberlage = texture(texture0, fragTexCoord).rgb;
     finalColor = vec4(c * hell + oberlage, 1.0);
@@ -1795,7 +1795,7 @@ void main() {
     c *= 1.0 - 0.3 * dot(uv * 0.9, uv * 0.9);
     c += (hash(fragTexCoord * resolution + time) - 0.5) * 0.012;
     c = c / (1.0 + c);
-    c = pow(c, vec3(0.92));
+    c = pow(max(c, 0.0), vec3(0.92));
     c = uebergang(c, uv);
     vec3 oberlage = texture(texture0, fragTexCoord).rgb;
     finalColor = vec4(c * hell + oberlage, 1.0);
@@ -2442,7 +2442,7 @@ void main() {
     c *= 1.0 - 0.35 * dot(uv * 0.9, uv * 0.9);
     c += (hash(fragTexCoord * resolution + time) - 0.5) * 0.012;
     c = c / (1.0 + c);
-    c = pow(c, vec3(0.92));
+    c = pow(max(c, 0.0), vec3(0.92));
     c = uebergang(c, uv);
     vec3 oberlage = texture(texture0, fragTexCoord).rgb;
     finalColor = vec4(c * hell + oberlage, 1.0);
@@ -2984,12 +2984,13 @@ void main() {
     c *= 1.0 - 0.35 * dot(uv * 0.9, uv * 0.9);
     c += (hash(fragTexCoord * resolution + time) - 0.5) * 0.012;
     c = c / (1.0 + c);
-    c = pow(c, vec3(0.92));
+    c = pow(max(c, 0.0), vec3(0.92));
     c = uebergang(c, uv);
     vec3 oberlage = texture(texture0, fragTexCoord).rgb;
     finalColor = vec4(c * hell + oberlage, 1.0);
 }
 IMPORT "audio"
+IMPORT "imgfx"
 ' Lichterglanz -- eine Weihnachtsdemo in Drachenhauch: Musik und Bild aus
 ' einem Programm.
 '
@@ -3980,7 +3981,10 @@ SUB spielen(k AS SOUND, n AS INTEGER, vol AS FLOAT)
     IF ausschreiben THEN
         AUDIO_SOUND_MIX(lied, k, INT(n * msJeSchritt()), vol)
     ELSE
-        AUDIO_PLAY_AT(k, uhr, n - versatz, vol)
+        ' Live geht die Lautstaerke bis 1, mehr ist ein Fehler. Was die
+        ' Partitur lauter will, klingt hier voll; nur in der WAV wird es
+        ' verstaerkt (AUDIO_SOUND_MIX nimmt bis 4).
+        AUDIO_PLAY_AT(k, uhr, n - versatz, MIN(1.0, vol))
     END IF
 END SUB
 
@@ -4478,14 +4482,15 @@ END FUNCTION
 FUNCTION musikKugeln() AS INTEGER
     RETURN snNotenBis(musikSchritt())
 END FUNCTION
-' Gibt es Ton? Ohne Soundkarte muss nichts gebaut werden. DH_OHNE_AUDIO (wie
+' Gibt es Ton? Ohne Soundkarte muss nichts gebaut werden. DHRT_NO_AUDIO (wie
 ' in den Pruefungen) schaltet den Ton ab -- dann laufen Bild und Takt ueber
 ' die Uhr des Rechners.
 FUNCTION tonDa() AS BOOLEAN
-    IF GETENV$("DH_OHNE_AUDIO") <> "" THEN RETURN FALSE
     TRY
         AUDIO_BUS_VOLUME("sfx", 0.6)
-        RETURN TRUE
+        ' Stumm gerechnet (DHRT_NO_AUDIO, wie in den Pruefungen): die Laufzeit
+        ' sagt es selbst, statt dass das Programm die Variable liest.
+        RETURN NOT AUDIO_IS_SILENT()
     CATCH fehler
         RETURN FALSE
     END TRY
@@ -4575,7 +4580,9 @@ DIM messSumme AS FLOAT
 DIM messLetzt AS FLOAT
 SUB gueteNachziehen(sh AS INTEGER)
     IF festeStufe >= 0 OR sh < 0 OR sh > 63 THEN RETURN
-    DIM jetzt AS FLOAT : jetzt = GET_TIME()
+    ' gemessen wird an der Wanduhr: GET_TIME geht unter fester Bildzahl
+    ' (DHRT_FRAMES) mit den Bildern, TIMER nicht
+    DIM jetzt AS FLOAT : jetzt = TIMER()
     IF sh <> letzterShader THEN
         letzterShader = sh
         IF stufeJe[sh] < 0 THEN stufeJe[sh] = MAX(0, tiefsteStufe - 1)
@@ -5093,8 +5100,8 @@ IF tonDa() THEN
     DIM bild AS INTEGER
     DIM fertig AS BOOLEAN
     WHILE NOT fertig AND NOT QUITREQUESTED() AND NOT KEYHIT(KEY_ESCAPE)
-        DIM t0 AS FLOAT : t0 = GET_TIME()
-        WHILE GET_TIME() - t0 < 0.012
+        DIM t0 AS FLOAT : t0 = TIMER()
+        WHILE TIMER() - t0 < 0.012
             IF NOT vorbauen() THEN
                 fertig = TRUE
                 EXIT WHILE

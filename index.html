@@ -92,12 +92,14 @@
     function zeige(t) { meldung.textContent += t + "\n"; }
     // Warnungen von raylib (Monitor-Abfragen gibt es im Browser nicht) nicht zeigen
     function ausgabe(t) { if (!/^WARNING:|^INFO:/.test(t)) zeige(t); }
+    // Hinweise des Compilers und der Laufzeit an den Programmierer: in die Konsole
+    function fehlerausgabe(t) { if (/: Warnung: |: warning: |^Ton-Warteschlange /i.test(t)) console.warn(t); else ausgabe(t); }
 
     window.Module = {
       canvas: document.getElementById("canvas"),
       noInitialRun: true,
       print: ausgabe,
-      printErr: ausgabe,
+      printErr: fehlerausgabe,
       onRuntimeInitialized: function () { bereit = true; vielleichtStarten(); }
     };
 
